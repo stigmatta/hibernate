@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD операції</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<h1>Тест CRUD операцій</h1>
+
+<div class="form-grid">
+    <form id="createCourseForm">
+        <h2>Створити курс</h2>
+        <label>Назва курсу:</label>
+        <input type="text" id="createTitle" placeholder="Наприклад: Java Advanced" required>
+        <button type="submit">Створити курс</button>
+    </form>
+
+    <form id="getAllCoursesForm">
+        <h2>Показати всі курси</h2>
+        <button type="submit">Отримати всі курси</button>
+    </form>
+
+    <form id="getCourseForm">
+        <h2>Прочитати курс за ID</h2>
+        <label>ID курсу:</label>
+        <input type="number" id="courseId" placeholder="Наприклад: 1" required>
+        <button type="submit">Показати курс</button>
+    </form>
+
+    <form id="updateCourseForm">
+        <h2>Оновити курс</h2>
+        <input type="hidden" name="_method" value="PUT">
+        <label>ID курсу:</label>
+        <input type="number" id="updateCourseId" required>
+        <label>Нова назва:</label>
+        <input type="text" id="updateTitle" required>
+        <button type="submit">Оновити курс</button>
+    </form>
+
+    <form id="deleteCourseForm">
+        <h2>Видалити курс</h2>
+        <label>ID курсу:</label>
+        <input type="number" id="deleteCourseId" required>
+        <button type="submit" class="delete">Видалити курс</button>
+    </form>
+
+    <form id="getStudentsForm">
+        <h2>Студенти на курсі</h2>
+        <label>ID курсу:</label>
+        <input type="number" id="studentsCourseId" required>
+        <button type="submit">Показати студентів</button>
+    </form>
+
+
+</div>
+
+<div id="result">
+    <h3>Результат</h3>
+    <p id="resultText">Поки жодних дій не виконано.</p>
+</div>
+
+<script>
+    const result = document.getElementById('resultText');
+
+    // Створити курс
+    document.getElementById('createCourseForm').onsubmit = function(e) {
+        e.preventDefault();
+        const title = document.getElementById('createTitle').value.trim();
+        if (!title) return alert("Введіть назву курсу!");
+
+        fetch('/courses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ title })
+        })
+            .then(r => r.ok ? r.text() : Promise.reject("Помилка створення"))
+            .then(msg => result.innerHTML = `<span class="success">${msg}</span>`)
+            .catch(err => result.innerHTML = `<span class="error">${err}</span>`);
+    };
+
+    // Отримати всі курси
+    document.getElementById('getAllCoursesForm').onsubmit = function(e) {
+        e.preventDefault();
+        fetch('/courses/all')
+            .then(r => r.ok ? r.json() : Promise.reject("Не вдалося отримати курси"))
+            .then(courses => {
+                if (courses.length === 0) {
+                    result.innerHTML = "Курсів ще немає.";
+                    return;
+                }
+                let html = "<ul>";
+                courses.forEach(c => {
+                    html += `<li><strong>ID: ${c.id}</strong> — ${c.title}</li>`;
+                });
+                result.innerHTML = "<strong>Усі курси:</strong>" + html + "</ul>";
+            })
+            .catch(err => result.innerHTML = `<span class="error">${err}</span>`);
+    };
+
+    document.getElementById('getCourseForm').onsubmit = function(e) {
+        e.preventDefault();
+        const id = document.getElementById('courseId').value;
+        fetch(`/courses/${id}`)
+            .then(r => r.ok ? r.json() : Promise.reject("Курс не знайдено"))
+            .then(course => {
+                result.innerHTML = `
+                <strong>Курс знайдено:</strong><br>
+                ID: ${course.id}<br>
+                Назва: ${course.title}<br>
+            `;
+            })
+            .catch(err => result.innerHTML = `<span class="error">${err}</span>`);
+    };
+
+    document.getElementById('updateCourseForm').onsubmit = function(e) {
+        e.preventDefault();
+        const id = document.getElementById('updateCourseId').value;
+        const title = document.getElementById('updateTitle').value.trim();
+
+        fetch('/courses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ _method: 'PUT', id, title })
+        })
+            .then(r => r.ok ? r.text() : Promise.reject("Не вдалося оновити"))
+            .then(msg => result.innerHTML = `<span class="success">${msg}</span>`)
+            .catch(err => result.innerHTML = `<span class="error">${err}</span>`);
+    };
+
+    document.getElementById('deleteCourseForm').onsubmit = function(e) {
+        e.preventDefault();
+        const id = document.getElementById('deleteCourseId').value;
+        if (!confirm(`Видалити курс з ID = ${id}?`)) return;
+
+        fetch(`/courses/${id}`, { method: 'DELETE' })
+            .then(r => r.ok ? "Курс видалено" : Promise.reject("Не вдалося видалити"))
+            .then(msg => result.innerHTML = `<span class="success">${msg}</span>`)
+            .catch(err => result.innerHTML = `<span class="error">${err}</span>`);
+    };
+
+    document.getElementById('getStudentsForm').onsubmit = function(e) {
+        e.preventDefault();
+        const id = document.getElementById('studentsCourseId').value;
+
+        fetch(`/courses/${id}/students`)
+            .then(r => r.ok ? r.json() : Promise.reject("Курс не знайдено або студентів немає"))
+            .then(students => {
+                if (!students || students.length === 0) {
+                    result.innerHTML = "На цьому курсі немає студентів.";
+                    return;
+                }
+                let html = "<strong>Студенти на курсі:</strong><ul>";
+                students.forEach(s => {
+                    html += `<li>${s.name} (${s.email})</li>`;
+                });
+                result.innerHTML = html + "</ul>";
+            })
+            .catch(err => result.innerHTML = `<span class="error">${err}</span>`);
+    };
+</script>
+</body>
+</html>
